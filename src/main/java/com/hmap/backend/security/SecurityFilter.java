@@ -1,5 +1,6 @@
 package com.hmap.backend.security;
 
+import com.hmap.backend.auth.entity.Auth;
 import com.hmap.backend.auth.repository.AuthRepository;
 import com.hmap.backend.auth.service.TokenService;
 import jakarta.servlet.FilterChain;
@@ -42,11 +43,14 @@ public class SecurityFilter extends OncePerRequestFilter {
             // petición sin autenticar para que el EntryPoint responda 401.
             try {
                 var email = tokenService.getSubject(tokenJWT);
-                authRepository.findByEmail(email).ifPresent(user -> {
+                var user = authRepository.findByEmail(email).filter(Auth::isEnabled).orElse(null);
+                if (user == null) {
+                    SecurityContextHolder.clearContext();
+                } else {
                     var authentication = new UsernamePasswordAuthenticationToken(
                             user, null, user.getAuthorities());
                     SecurityContextHolder.getContext().setAuthentication(authentication);
-                });
+                }
             } catch (RuntimeException ignored) {
                 SecurityContextHolder.clearContext();
             }
