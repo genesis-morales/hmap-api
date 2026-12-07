@@ -1,110 +1,67 @@
-# HMAP Backend API
+# HMAP API
 
-Sistema de gestión hotelera para Hotel Manuel Antonio Park.
+The REST API for Hotel Manuel Antonio Park. It provides room availability and reservations, authenticates hotel guests and staff, and enforces booking and access rules.
 
-## Descripción
+[Project overview and full-stack setup](https://github.com/genesis-morales/hmap-management#readme) · [Frontend repository](https://github.com/genesis-morales/hmap-front#readme)
 
-Backend desarrollado con Spring Boot que proporciona una API RESTful para la gestión integral de un hotel, incluyendo autenticación, gestión de habitaciones, reservas y panel administrativo.
+## Modules
 
-## Tecnologías
+| Module | Responsibility |
+| --- | --- |
+| Authentication and profiles | Registration, sign-in, password recovery, password changes, and profile updates through `/auth` and `/users/me`. |
+| Rooms | Public catalog and availability through `/rooms`. Staff manage inventory and room status. |
+| Reservations | Guest bookings and changes, staff-created reservations, the reception calendar, confirmation, check-in, check-out, and cancellation through `/reservations`. |
+| Reception and administration | Occupancy at `/panel-reception/occupancy`. Administrators manage accounts through `/users`. |
 
-- **Java 17**
-- **Spring Boot 3.2.5**
-- **PostgreSQL** con Flyway para migraciones
-- **Spring Security** con JWT (Auth0)
-- **Spring Mail** para notificaciones por correo
-- **OpenAPI 3** (Swagger) para documentación de API
-- **Lombok** para reducir código boilerplate
+The API checks staff roles and reservation ownership in addition to authentication. It validates the signing key at startup and checks account status when handling a bearer JWT. Booking transactions lock the room before checking for overlapping dates. [System architecture and booking rules](https://github.com/genesis-morales/hmap-management#architecture)
 
-## Requisitos previos
+## Stack
 
-- JDK 17
-- PostgreSQL 12+
-- Maven 3.8+ (o usar el wrapper incluido)
+- Java 17 and Spring Boot 3.2.5, with Spring Security, Spring Data JPA, and Spring Mail.
+- PostgreSQL with pgJDBC 42.6.2 and Flyway 9.22.3. Spring Boot manages the driver and Flyway versions.
+- Auth0 Java JWT 4.5.0 and springdoc OpenAPI 2.6.0, as declared in [pom.xml](pom.xml).
 
-## Configuración
+## Run locally
 
-1. Clonar el repositorio
+Install JDK 17, Maven 3.9, and PostgreSQL. Create a dedicated local database and an account with permission to apply migrations in that database.
 
-2. Copiar el archivo de configuración:
 ```bash
+git clone https://github.com/genesis-morales/hmap-api.git
+cd hmap-api
 cp .env.example .env
 ```
 
-3. Configurar las variables de entorno en `.env`:
-   - Conexión a base de datos PostgreSQL
-   - Configuración SMTP para envío de emails
-   - Secret para JWT
-   - URLs del frontend para CORS
+In PowerShell, use `Copy-Item .env.example .env` for the copy step. Set these values in the development `.env` file. The default `dev` profile imports it from the working directory.
 
-## Ejecución
+| Variable | Local development value |
+| --- | --- |
+| `DATABASE_URL` | A JDBC URL such as `jdbc:postgresql://localhost:5432/hmap`. Use your local database name. |
+| `DATABASE_USERNAME` and `DATABASE_PASSWORD` | The local database account and its password. |
+| `JWT_SECRET` | A unique random key of at least 32 bytes with no leading or trailing whitespace. Generate one with `openssl rand -base64 32`. |
+| `FRONTEND_RESET_URL` | Set `http://localhost:5173/reset-password` for local password recovery. |
+| `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, and `MAIL_FROM` | Configure a local SMTP sink if you need to exercise email. |
+| `IMAGES_BASE_URL` | Optional public base URL for room images. The frontend uses local image fallbacks when a CDN URL is unavailable. |
 
-### Desarrollo local
-
-```bash
-./mvnw spring-boot:run
-```
-
-### Producción (fat jar)
+Keep local secrets in the ignored `.env` file or inject them through environment variables. Start the API from the repository root.
 
 ```bash
-./mvnw clean package
-java -jar target/hmap-0.0.1-SNAPSHOT.jar
+mvn spring-boot:run
 ```
 
-## Endpoints principales
-
-La API está documentada con OpenAPI/Swagger:
-- **Swagger UI**: `http://localhost:8080/swagger-ui.html`
-- **OpenAPI JSON**: `http://localhost:8080/v3/api-docs`
-
-### Módulos
-
-- **Autenticación** (E1): Registro, login, recuperación de contraseña
-- **Reservas** (E2): Búsqueda de disponibilidad, creación de reservas
-- **Recepción** (E3): Check-in, check-out, gestión de estancias
-- **Administración** (E4): CRUD de habitaciones, gestión de usuarios, reportes
-
-## Base de datos
-
-El modelo de datos está normalizado (3FN) y se documenta en `docs/MODELO-DATOS.md`.
-
-Las migraciones se gestionan con Flyway en `src/main/resources/db/migration/`.
+Flyway applies the [database migrations](src/main/resources/db/migration/) at startup. The API listens on `http://localhost:8080` by default. Use `/swagger-ui/index.html` for the interactive API reference, `/v3/api-docs` for the OpenAPI document, and `/actuator/health` for service health.
 
 ## Testing
 
 ```bash
-./mvnw test
+mvn test
 ```
 
-## Despliegue
+The Maven suite uses JUnit and Mockito. Its Spring context test uses a separate in-memory H2 database and an ephemeral signing key. Use a disposable local PostgreSQL database to test Flyway and run the frontend integration or browser suites. [Prepare local test fixtures](LOCAL_TEST_FIXTURES.md)
 
-El proyecto está configurado para despliegue en Render con Docker. Ver `render.yaml` y `Dockerfile`.
+## Deployment
 
-## Estructura del proyecto
+The [Dockerfile](Dockerfile) packages the API and selects the `prod` profile. The [Render service definition](render.yaml) lists the environment variables used at runtime. The development `.env` import belongs to the `dev` profile. [Production verification guide](https://github.com/genesis-morales/hmap-management/blob/main/docs/render-security-check.md)
 
-```
-src/main/java/com/hmap/
-├── config/          # Configuración (Security, CORS, Email)
-├── controller/      # Endpoints REST
-├── dto/             # Data Transfer Objects
-├── model/           # Entidades JPA
-├── repository/      # Repositorios Spring Data
-├── service/         # Lógica de negocio
-└── util/            # Utilidades (JWT, validators)
-```
+## Author and license
 
-## Health check
-
-El endpoint de salud de Actuator está disponible en:
-```
-GET /actuator/health
-```
-
-## Autor
-
-Génesis Morales
-
-## Licencia
-
-Proyecto académico
+Génesis Morales · Universidad Estatal a Distancia (UNED), Costa Rica. [MIT license](LICENSE)
